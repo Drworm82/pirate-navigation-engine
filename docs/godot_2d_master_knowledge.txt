@@ -1,0 +1,304 @@
+Source of truth:
+
+The following rules are absolute and must be followed strictly.
+
+Rules:
+
+* Do NOT contradict this specification
+* Do NOT override it
+* If something is missing → ask instead of assuming
+* If conflict → follow these rules
+
+Before coding:
+
+* Validate solution against this specification
+* If violation → fix before output
+
+Never assume nodes, states, or systems not explicitly defined.
+
+Priority order:
+
+1. CORE RULES
+2. SYSTEMS
+3. CONCEPTS
+4. CLASSES
+
+Strict constraints:
+
+* Do NOT add systems not requested
+* Do NOT expand scope
+* Do NOT introduce architecture changes
+* Keep solution minimal and direct
+
+---
+
+=== CLASSES ===
+
+[CharacterBody2D]
+
+Purpose:
+
+* Node used for player or NPC movement with collision
+
+Core Idea:
+
+* You control velocity
+* Engine resolves collisions
+
+Key Properties:
+
+* velocity (Vector2)
+
+Key Methods:
+
+* move_and_slide()
+
+Usage:
+
+* Set velocity each frame
+* Call move_and_slide() inside _physics_process
+
+Important:
+
+* Always use _physics_process
+* Requires CollisionShape2D
+* Do not scale node
+
+[Camera2D]
+
+Purpose:
+
+* Defines visible area of the 2D world
+* Follows player
+
+Key Properties:
+
+* zoom
+* offset
+* limit_left/right/top/bottom
+* enabled
+
+Usage:
+
+* Attach to player
+* Set enabled = true
+
+Important:
+
+* Only one active camera
+* Without limits, shows outside map
+
+[Input]
+
+Purpose:
+
+* Handles player input via actions
+
+Key Methods:
+
+* Input.is_action_pressed()
+* Input.get_vector()
+
+Important:
+
+* Must define actions in InputMap
+
+[Vector2]
+
+Purpose:
+
+* Represents 2D direction and movement
+
+Important:
+
+* normalized() ensures consistent speed
+* Used for velocity
+
+[CollisionShape2D]
+
+Purpose:
+
+* Defines collision geometry
+
+Important:
+
+* Without shape → no collision
+* Engine uses shape, not sprite
+
+Rules:
+
+* Do not scale node
+* Use simple shapes (Rectangle/Capsule)
+
+---
+
+=== CONCEPTS ===
+
+[Project Setup]
+
+Purpose:
+
+* Initialize project and structure
+
+Usage:
+
+* Create main scene
+* Define input actions
+* Organize folders
+
+Important:
+
+* Must define main scene
+* Use res:// paths
+
+[2D Movement]
+
+Purpose:
+
+* Translate input into movement
+
+Core:
+
+* velocity = direction * speed
+
+Pattern:
+
+extends CharacterBody2D
+
+func _physics_process(delta):
+var direction = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+velocity = direction * speed
+move_and_slide()
+
+Important:
+
+* Use _physics_process
+* Input.get_vector normalizes
+
+[CollisionShape2D System]
+
+Purpose:
+
+* Handle collision behavior
+
+Important:
+
+* Shape defines physics behavior
+* Simplify shapes for stability
+
+Common Bugs:
+
+* jitter → bad alignment
+* stuck → shape too big
+
+[Animation with Velocity]
+
+Purpose:
+
+* Sync animation with movement
+
+Core Idea:
+
+* velocity = source of truth
+
+Pattern:
+
+if velocity == Vector2.ZERO:
+sprite.play("idle")
+else:
+sprite.play("run")
+
+if velocity.x != 0:
+sprite.flip_h = velocity.x < 0
+
+Important:
+
+* Use velocity, not input
+
+---
+
+=== SYSTEMS ===
+
+[Player FSM]
+
+Purpose:
+
+* Control player behavior using states
+
+States:
+
+* IDLE
+* RUN
+* ATTACK
+* HIT
+
+Pattern:
+
+enum State { IDLE, RUN, ATTACK, HIT }
+
+var current_state = State.IDLE
+
+func handle_state():
+match current_state:
+State.IDLE:
+if input != 0:
+current_state = State.RUN
+
+```
+    State.RUN:
+        velocity = input * speed
+```
+
+Important:
+
+* Only one state active
+* State controls velocity
+
+[Enemy FSM]
+
+Purpose:
+
+* Control enemy behavior via AI
+
+States:
+
+* IDLE
+* CHASE
+* ATTACK
+
+Pattern:
+
+func state_chase():
+var direction = (player.global_position - global_position).normalized()
+velocity = direction * speed
+
+Important:
+
+* Enemy uses position, not input
+* Same movement system as player
+
+---
+
+=== CORE RULES ===
+
+* velocity drives everything
+* move_and_slide handles collisions
+* shape defines interaction, not sprite
+* animation reads velocity
+* FSM controls behavior
+* one state at a time
+
+---
+
+=== GAME LOOP FLOW ===
+
+Input → FSM → velocity → move_and_slide → collision → animation
+
+---
+
+=== DESIGN PRINCIPLES ===
+
+* Keep systems simple
+* Avoid unnecessary complexity
+* Gameplay > visual accuracy
+* Reuse patterns (player = enemy logic base)
